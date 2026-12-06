@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "@/components/theme-provider";
+import { UIPreferencesProvider } from "@/components/ui-preferences-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Taskflow — Full-Stack Todo App",
+  title: "Taskflow — Bilingual UAE Task Workspace",
   description:
-    "Modern full-stack Todo application powered by Next.js, shadcn/ui, FastAPI, and Supabase.",
+    "Professional bilingual English & Arabic full-stack Todo workspace powered by Next.js, shadcn/ui, FastAPI, and Supabase.",
 };
 
 export default function RootLayout({
@@ -14,15 +15,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen bg-background text-foreground">
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <UIPreferencesProvider>{children}</UIPreferencesProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -20,7 +20,10 @@ import {
   updateTodo,
   type Todo,
 } from "@/lib/api";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useUIPreferences } from "@/components/ui-preferences-provider";
+import { WorkspaceControls } from "@/components/workspace-controls";
+import { bilingual, COPY } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,10 +39,10 @@ import { Label } from "@/components/ui/label";
 
 type FilterMode = "all" | "active" | "completed";
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, lang: "en" | "ar"): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-AE" : "en-AE", {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -49,6 +52,8 @@ function formatDate(iso: string): string {
 
 export default function TodoDashboardPage() {
   const router = useRouter();
+  const { lang, dir } = useUIPreferences();
+
   const [session, setSession] = React.useState<Session | null>(null);
   const [authLoading, setAuthLoading] = React.useState(true);
 
@@ -142,7 +147,6 @@ export default function TodoDashboardPage() {
     setBusyIds((prev) => ({ ...prev, [todo.id]: true }));
     setErrorMessage(null);
 
-    // Optimistic update
     setTodos((prev) =>
       prev.map((item) =>
         item.id === todo.id ? { ...item, is_complete: nextComplete } : item
@@ -157,7 +161,6 @@ export default function TodoDashboardPage() {
         prev.map((item) => (item.id === todo.id ? updated : item))
       );
     } catch (err) {
-      // Revert optimistic update on failure
       setTodos((prev) =>
         prev.map((item) =>
           item.id === todo.id ? { ...item, is_complete: todo.is_complete } : item
@@ -212,82 +215,185 @@ export default function TodoDashboardPage() {
 
   if (authLoading || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin" />
-          <p className="text-sm">Verifying session...</p>
+      <div
+        dir={dir}
+        className="flex min-h-screen items-center justify-center bg-[#F8FAFC] dark:bg-[#0B0F17]"
+      >
+        <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+          <Loader2 className="h-6 w-6 animate-spin text-[#6366F1]" />
+          <p className="text-sm">{COPY.dashboard.verifyingSession[lang]}</p>
         </div>
       </div>
     );
   }
 
+  const myTasksHeading = bilingual(
+    lang,
+    COPY.dashboard.myTasks.en,
+    COPY.dashboard.myTasks.ar
+  );
+  const addTaskHeading = bilingual(
+    lang,
+    COPY.dashboard.addTaskTitle.en,
+    COPY.dashboard.addTaskTitle.ar
+  );
+  const taskListHeading = bilingual(
+    lang,
+    COPY.dashboard.taskListTitle.en,
+    COPY.dashboard.taskListTitle.ar
+  );
+
+  const filterTabs: Array<{
+    key: FilterMode;
+    label: string;
+    secondary: string;
+  }> = [
+    {
+      key: "all",
+      label: COPY.dashboard.filterAll[lang],
+      secondary:
+        lang === "en" ? COPY.dashboard.filterAll.ar : COPY.dashboard.filterAll.en,
+    },
+    {
+      key: "active",
+      label: COPY.dashboard.filterActive[lang],
+      secondary:
+        lang === "en"
+          ? COPY.dashboard.filterActive.ar
+          : COPY.dashboard.filterActive.en,
+    },
+    {
+      key: "completed",
+      label: COPY.dashboard.filterCompleted[lang],
+      secondary:
+        lang === "en"
+          ? COPY.dashboard.filterCompleted.ar
+          : COPY.dashboard.filterCompleted.en,
+    },
+  ];
+
+  const emptyTitle =
+    filter === "all"
+      ? COPY.dashboard.emptyAllTitle[lang]
+      : filter === "active"
+        ? COPY.dashboard.emptyActiveTitle[lang]
+        : COPY.dashboard.emptyCompletedTitle[lang];
+
+  const emptySecondary =
+    lang === "en"
+      ? filter === "all"
+        ? COPY.dashboard.emptyAllTitle.ar
+        : filter === "active"
+          ? COPY.dashboard.emptyActiveTitle.ar
+          : COPY.dashboard.emptyCompletedTitle.ar
+      : filter === "all"
+        ? COPY.dashboard.emptyAllTitle.en
+        : filter === "active"
+          ? COPY.dashboard.emptyActiveTitle.en
+          : COPY.dashboard.emptyCompletedTitle.en;
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <CheckSquare className="h-5 w-5" />
+    <div dir={dir} className="min-h-screen">
+      {/* Header Bar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#111827]">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#6366F1] text-white shadow-sm">
+                <CheckSquare className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-base">
+                  {COPY.brandTitle[lang]}
+                </h1>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+                  {COPY.brandSubtitle[lang]}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-base font-semibold leading-tight tracking-tight">
-                Taskflow
-              </h1>
-              <p className="hidden text-xs text-muted-foreground sm:block">
-                Personal Todo Workspace
-              </p>
+
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="secondary"
+                className="hidden max-w-[210px] truncate px-3 py-1 text-xs md:inline-flex"
+                title={session.user.email ?? undefined}
+              >
+                {session.user.email}
+              </Badge>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                className="h-8 px-3 text-xs"
+              >
+                <LogOut className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                <span>{COPY.dashboard.logout[lang]}</span>
+              </Button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Badge
-              variant="secondary"
-              className="hidden max-w-[220px] truncate px-3 py-1 text-xs sm:inline-flex"
-              title={session.user.email ?? undefined}
-            >
-              {session.user.email}
-            </Badge>
-            <ThemeToggle />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleLogout}
-              className="h-9"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Logout</span>
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+            <WorkspaceControls />
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 md:hidden">
+              {COPY.dashboard.signedInAs[lang]}{" "}
+              <strong className="font-medium text-slate-900 dark:text-slate-100">
+                {session.user.email}
+              </strong>
+            </span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">My Tasks</h2>
-            <p className="text-sm text-muted-foreground sm:hidden">
-              Signed in as {session.user.email}
-            </p>
-            <p className="hidden text-sm text-muted-foreground sm:block">
-              Keep track of your work and check off items as you go.
-            </p>
+      {/* Main Dashboard Content */}
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        {/* Bilingual Section Header & Summary Stats */}
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+              {myTasksHeading.primary}
+            </h2>
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400 sm:text-base">
+              {myTasksHeading.secondary}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">Total: {totalCount}</Badge>
-            <Badge variant="secondary">Active: {activeCount}</Badge>
-            <Badge variant="default">Completed: {completedCount}</Badge>
-          </div>
-        </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {COPY.dashboard.myTasksDesc[lang]}
+            </p>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="gap-1.5 px-3 py-1">
+                <span>{COPY.dashboard.total[lang]}:</span>
+                <strong className="font-semibold text-slate-900 dark:text-white">
+                  {totalCount}
+                </strong>
+              </Badge>
+              <Badge variant="secondary" className="gap-1.5 px-3 py-1">
+                <span>{COPY.dashboard.active[lang]}:</span>
+                <strong className="font-semibold">{activeCount}</strong>
+              </Badge>
+              <Badge variant="default" className="gap-1.5 px-3 py-1">
+                <span>{COPY.dashboard.completed[lang]}:</span>
+                <strong className="font-semibold">{completedCount}</strong>
+              </Badge>
+            </div>
+          </div>
+        </section>
+
+        {/* Add Task Card */}
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="text-base">Add a new task</CardTitle>
-            <CardDescription>
-              Tasks are persisted via FastAPI and scoped privately to your
-              account.
-            </CardDescription>
+            <div className="flex items-baseline justify-between gap-3">
+              <CardTitle className="text-base sm:text-lg">
+                {addTaskHeading.primary}
+              </CardTitle>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
+                {addTaskHeading.secondary}
+              </span>
+            </div>
+            <CardDescription>{COPY.dashboard.addTaskDesc[lang]}</CardDescription>
           </CardHeader>
           <CardContent>
             <form
@@ -296,11 +402,11 @@ export default function TodoDashboardPage() {
             >
               <div className="flex-1">
                 <Label htmlFor="new-todo" className="sr-only">
-                  Task title
+                  {addTaskHeading.primary}
                 </Label>
                 <Input
                   id="new-todo"
-                  placeholder="What needs to be done?"
+                  placeholder={COPY.dashboard.taskInputPlaceholder[lang]}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   disabled={adding}
@@ -310,14 +416,19 @@ export default function TodoDashboardPage() {
               <Button
                 type="submit"
                 disabled={adding || newTitle.trim().length === 0}
-                className="sm:w-auto"
+                className="sm:w-auto sm:min-w-[140px]"
               >
                 {adding ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{COPY.dashboard.addingTask[lang]}</span>
+                  </>
                 ) : (
-                  <Plus className="h-4 w-4" />
+                  <>
+                    <Plus className="h-4 w-4" />
+                    <span>{COPY.dashboard.addTaskBtn[lang]}</span>
+                  </>
                 )}
-                <span>Add Task</span>
               </Button>
             </form>
           </CardContent>
@@ -326,7 +437,7 @@ export default function TodoDashboardPage() {
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
           >
             <span>{errorMessage}</span>
             <Button
@@ -334,79 +445,112 @@ export default function TodoDashboardPage() {
               variant="ghost"
               size="sm"
               onClick={() => void loadTodos(session.access_token)}
-              className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="shrink-0 text-red-700 hover:bg-red-100 hover:text-red-800 dark:text-red-300 dark:hover:bg-red-900/40"
             >
-              Retry
+              {COPY.dashboard.retry[lang]}
             </Button>
           </div>
         )}
 
+        {/* Task List Card */}
         <Card>
-          <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="inline-flex rounded-lg bg-muted p-1">
-              {(["all", "active", "completed"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition-all ${
-                    filter === tab
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
+          <CardHeader className="space-y-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+            <div className="flex items-baseline justify-between gap-3">
+              <CardTitle className="text-base sm:text-lg">
+                {taskListHeading.primary}
+              </CardTitle>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
+                {taskListHeading.secondary}
+              </span>
             </div>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void loadTodos(session.access_token)}
-              disabled={todosLoading}
-              className="self-start sm:self-auto"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${todosLoading ? "animate-spin" : ""}`}
-              />
-              <span>Refresh</span>
-            </Button>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-[#0B0F17]">
+                {filterTabs.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilter(tab.key)}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1]",
+                      filter === tab.key
+                        ? "bg-[#6366F1] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    {lang === "en" && (
+                      <span
+                        className={cn(
+                          "ms-1.5 text-[10px] font-normal",
+                          filter === tab.key
+                            ? "text-indigo-100"
+                            : "text-slate-400 dark:text-slate-500"
+                        )}
+                      >
+                        {tab.secondary}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void loadTodos(session.access_token)}
+                disabled={todosLoading}
+                className="self-start sm:self-auto"
+              >
+                <RefreshCw
+                  className={cn(
+                    "h-3.5 w-3.5 text-slate-500 dark:text-slate-400",
+                    todosLoading && "animate-spin"
+                  )}
+                />
+                <span>{COPY.dashboard.refresh[lang]}</span>
+              </Button>
+            </div>
           </CardHeader>
 
           <CardContent className="p-0">
             {todosLoading && todos.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-14 text-muted-foreground">
-                <Loader2 className="h-6 w-6 animate-spin" />
-                <p className="text-sm">Loading your tasks...</p>
+              <div className="flex flex-col items-center justify-center gap-2.5 py-14 text-slate-500 dark:text-slate-400">
+                <Loader2 className="h-6 w-6 animate-spin text-[#6366F1]" />
+                <p className="text-sm">{COPY.dashboard.loadingTasks[lang]}</p>
               </div>
             ) : filteredTodos.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-14 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-14 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-[#1E293B] dark:text-slate-400">
                   <ListTodo className="h-5 w-5" />
                 </div>
-                <p className="text-sm font-medium">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {emptyTitle}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {emptySecondary}
+                  </p>
+                </div>
+                <p className="max-w-xs text-xs text-slate-500 dark:text-slate-400">
                   {filter === "all"
-                    ? "No tasks yet"
-                    : filter === "active"
-                      ? "No active tasks"
-                      : "No completed tasks"}
-                </p>
-                <p className="max-w-xs text-xs text-muted-foreground">
-                  {filter === "all"
-                    ? "Add your first task above to start tracking your work."
-                    : "Switch filters or add a new task to see items here."}
+                    ? COPY.dashboard.emptyAllDesc[lang]
+                    : COPY.dashboard.emptyFilteredDesc[lang]}
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                 {filteredTodos.map((todo) => {
                   const isBusy = Boolean(busyIds[todo.id]);
+                  const statusLabel = todo.is_complete
+                    ? COPY.dashboard.statusDone[lang]
+                    : COPY.dashboard.statusPending[lang];
+
                   return (
                     <li
                       key={todo.id}
-                      className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-muted/40"
+                      className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-[#1E293B]/60"
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <Checkbox
@@ -419,17 +563,18 @@ export default function TodoDashboardPage() {
                         <div className="min-w-0 flex-1">
                           <Label
                             htmlFor={`todo-${todo.id}`}
-                            className={`block cursor-pointer break-words text-sm leading-snug ${
+                            className={cn(
+                              "block cursor-pointer break-words text-sm leading-snug transition-colors",
                               todo.is_complete
-                                ? "text-muted-foreground line-through"
-                                : "text-foreground"
-                            }`}
+                                ? "text-slate-400 line-through dark:text-slate-500"
+                                : "text-slate-900 dark:text-slate-100"
+                            )}
                           >
                             {todo.title}
                           </Label>
                           {todo.created_at && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {formatDate(todo.created_at)}
+                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              {formatDate(todo.created_at, lang)}
                             </p>
                           )}
                         </div>
@@ -437,10 +582,10 @@ export default function TodoDashboardPage() {
 
                       <div className="flex shrink-0 items-center gap-2">
                         <Badge
-                          variant={todo.is_complete ? "secondary" : "outline"}
+                          variant={todo.is_complete ? "default" : "secondary"}
                           className="hidden sm:inline-flex"
                         >
-                          {todo.is_complete ? "Done" : "Pending"}
+                          {statusLabel}
                         </Badge>
                         <Button
                           type="button"
@@ -449,7 +594,7 @@ export default function TodoDashboardPage() {
                           aria-label={`Delete "${todo.title}"`}
                           disabled={isBusy}
                           onClick={() => void handleDeleteTodo(todo)}
-                          className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
                         >
                           {isBusy ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
