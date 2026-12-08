@@ -4,9 +4,14 @@ create table if not exists public.todos (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   title text not null,
+  description text not null default '',
   is_complete boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+-- If the todos table already exists, run this migration to add the description column:
+alter table public.todos
+  add column if not exists description text not null default '';
 
 create index if not exists todos_user_id_created_at_idx
   on public.todos (user_id, created_at desc);

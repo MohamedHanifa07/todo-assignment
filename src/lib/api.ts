@@ -2,17 +2,25 @@ export interface Todo {
   id: string;
   user_id: string;
   title: string;
+  description: string;
   is_complete: boolean;
   created_at: string;
 }
 
 export interface CreateTodoPayload {
   title: string;
+  description?: string;
 }
 
 export interface UpdateTodoPayload {
   title?: string;
+  description?: string;
   is_complete?: boolean;
+}
+
+export interface AIAutocompleteResponse {
+  title: string;
+  description: string;
 }
 
 async function apiRequest<T>(
@@ -32,7 +40,10 @@ async function apiRequest<T>(
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`;
     try {
-      const errBody = (await response.json()) as { detail?: string; message?: string };
+      const errBody = (await response.json()) as {
+        detail?: string;
+        message?: string;
+      };
       if (errBody.detail) {
         message = errBody.detail;
       } else if (errBody.message) {
@@ -79,5 +90,16 @@ export function updateTodo(
 export function deleteTodo(accessToken: string, id: string): Promise<void> {
   return apiRequest<void>(`/api/todos/${encodeURIComponent(id)}`, accessToken, {
     method: "DELETE",
+  });
+}
+
+export function autocompleteTodo(
+  accessToken: string,
+  prompt: string,
+  lang: "en" | "ar"
+): Promise<AIAutocompleteResponse> {
+  return apiRequest<AIAutocompleteResponse>("/api/ai/autocomplete", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ prompt, lang }),
   });
 }

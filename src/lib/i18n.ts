@@ -167,6 +167,22 @@ export const COPY = {
       en: "What needs to be done? / ما الذي يجب إنجازه؟",
       ar: "ما الذي يجب إنجازه؟ / What needs to be done?",
     },
+    descriptionPlaceholder: {
+      en: "Optional description or actionable steps... / وصف اختياري أو خطوات عملية...",
+      ar: "وصف اختياري أو خطوات عملية... / Optional description or actionable steps...",
+    },
+    aiAutocompleteBtn: {
+      en: "AI Auto-Complete",
+      ar: "إكمال ذكي بالذكاء الاصطناعي",
+    },
+    aiGenerating: {
+      en: "Generating...",
+      ar: "جارٍ التوليد...",
+    },
+    aiEmptyPromptError: {
+      en: "Enter a short task idea first to use AI Auto-Complete.",
+      ar: "أدخل فكرة قصيرة للمهمة أولاً لاستخدام الإكمال الذكي.",
+    },
     addTaskBtn: {
       en: "Add Task",
       ar: "إضافة مهمة",

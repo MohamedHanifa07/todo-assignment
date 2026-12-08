@@ -10,10 +10,12 @@ import {
   LogOut,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import {
+  autocompleteTodo,
   createTodo,
   deleteTodo,
   fetchTodos,
@@ -60,7 +62,9 @@ export default function TodoDashboardPage() {
   const [todos, setTodos] = React.useState<Todo[]>([]);
   const [todosLoading, setTodosLoading] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState("");
+  const [newDescription, setNewDescription] = React.useState("");
   const [adding, setAdding] = React.useState(false);
+  const [aiLoading, setAiLoading] = React.useState(false);
   const [busyIds, setBusyIds] = React.useState<Record<string, boolean>>({});
   const [filter, setFilter] = React.useState<FilterMode>("all");
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -118,19 +122,53 @@ export default function TodoDashboardPage() {
     router.replace("/login");
   };
 
+  const handleAIAutocomplete = async () => {
+    if (!session || aiLoading) return;
+
+    const prompt = newTitle.trim();
+    if (!prompt) {
+      setErrorMessage(COPY.dashboard.aiEmptyPromptError[lang]);
+      return;
+    }
+
+    setAiLoading(true);
+    setErrorMessage(null);
+    try {
+      const result = await autocompleteTodo(session.access_token, prompt, lang);
+      if (result.title) {
+        setNewTitle(result.title);
+      }
+      if (result.description) {
+        setNewDescription(result.description);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "AI Auto-Complete failed."
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const handleAddTodo = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!session) return;
 
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
+    const trimmedTitle = newTitle.trim();
+    if (!trimmedTitle) return;
+
+    const trimmedDescription = newDescription.trim();
 
     setAdding(true);
     setErrorMessage(null);
     try {
-      const created = await createTodo(session.access_token, { title: trimmed });
+      const created = await createTodo(session.access_token, {
+        title: trimmedTitle,
+        description: trimmedDescription,
+      });
       setTodos((prev) => [created, ...prev]);
       setNewTitle("");
+      setNewDescription("");
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "Failed to create todo."
@@ -396,40 +434,74 @@ export default function TodoDashboardPage() {
             <CardDescription>{COPY.dashboard.addTaskDesc[lang]}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form
-              onSubmit={handleAddTodo}
-              className="flex flex-col gap-3 sm:flex-row"
-            >
-              <div className="flex-1">
-                <Label htmlFor="new-todo" className="sr-only">
-                  {addTaskHeading.primary}
+            <form onSubmit={handleAddTodo} className="space-y-3">
+              <div className="flex flex-col gap-2.5 sm:flex-row">
+                <div className="flex-1">
+                  <Label htmlFor="new-todo" className="sr-only">
+                    {addTaskHeading.primary}
+                  </Label>
+                  <Input
+                    id="new-todo"
+                    placeholder={COPY.dashboard.taskInputPlaceholder[lang]}
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    disabled={adding || aiLoading}
+                    maxLength={280}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void handleAIAutocomplete()}
+                  disabled={adding || aiLoading || newTitle.trim().length === 0}
+                  className="border-[#6366F1]/35 bg-[#6366F1]/5 text-[#4F46E5] hover:bg-[#6366F1]/10 hover:text-[#4338CA] dark:border-[#6366F1]/40 dark:bg-[#6366F1]/15 dark:text-indigo-300 dark:hover:bg-[#6366F1]/25 dark:hover:text-indigo-200 sm:w-auto"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>{COPY.dashboard.aiGenerating[lang]}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      <span>{COPY.dashboard.aiAutocompleteBtn[lang]}</span>
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={adding || aiLoading || newTitle.trim().length === 0}
+                  className="sm:w-auto sm:min-w-[130px]"
+                >
+                  {adding ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>{COPY.dashboard.addingTask[lang]}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4" />
+                      <span>{COPY.dashboard.addTaskBtn[lang]}</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              <div>
+                <Label htmlFor="new-todo-description" className="sr-only">
+                  {COPY.dashboard.descriptionPlaceholder[lang]}
                 </Label>
-                <Input
-                  id="new-todo"
-                  placeholder={COPY.dashboard.taskInputPlaceholder[lang]}
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  disabled={adding}
-                  maxLength={280}
+                <textarea
+                  id="new-todo-description"
+                  rows={2}
+                  placeholder={COPY.dashboard.descriptionPlaceholder[lang]}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  disabled={adding || aiLoading}
+                  maxLength={1000}
+                  className="flex w-full resize-none rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 focus-visible:border-[#6366F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1]/25 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-[#0B0F17] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus-visible:border-[#6366F1] dark:focus-visible:ring-[#6366F1]/30"
                 />
               </div>
-              <Button
-                type="submit"
-                disabled={adding || newTitle.trim().length === 0}
-                className="sm:w-auto sm:min-w-[140px]"
-              >
-                {adding ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>{COPY.dashboard.addingTask[lang]}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    <span>{COPY.dashboard.addTaskBtn[lang]}</span>
-                  </>
-                )}
-              </Button>
             </form>
           </CardContent>
         </Card>
@@ -550,7 +622,7 @@ export default function TodoDashboardPage() {
                   return (
                     <li
                       key={todo.id}
-                      className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-[#1E293B]/60"
+                      className="flex items-start justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-[#1E293B]/60"
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <Checkbox
@@ -572,8 +644,20 @@ export default function TodoDashboardPage() {
                           >
                             {todo.title}
                           </Label>
+                          {todo.description ? (
+                            <p
+                              className={cn(
+                                "mt-1 break-words text-xs leading-relaxed",
+                                todo.is_complete
+                                  ? "text-slate-400/80 dark:text-slate-500/80"
+                                  : "text-slate-600 dark:text-slate-400"
+                              )}
+                            >
+                              {todo.description}
+                            </p>
+                          ) : null}
                           {todo.created_at && (
-                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                               {formatDate(todo.created_at, lang)}
                             </p>
                           )}
